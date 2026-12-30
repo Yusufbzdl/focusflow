@@ -1,0 +1,357 @@
+import 'package:muscle_mapper/muscle_mapper.dart' as mm;
+import '../models/fitness_models.dart';
+
+class GranularMuscleInfo {
+  final mm.Muscle muscle;
+  final String nameTr;
+  final String latinName;
+  final String functionTr;
+  final String tipTr;
+  final MuscleRegionId region;
+  final List<String> featuredExerciseIds;
+
+  const GranularMuscleInfo({
+    required this.muscle,
+    required this.nameTr,
+    required this.latinName,
+    required this.functionTr,
+    required this.tipTr,
+    required this.region,
+    required this.featuredExerciseIds,
+  });
+}
+
+const Map<mm.Muscle, GranularMuscleInfo> granularMuscleCatalog = {
+  // ── Boyun ──
+  mm.Muscle.neck: GranularMuscleInfo(
+    muscle: mm.Muscle.neck,
+    nameTr: 'Boyun (SCM & Servikal)',
+    latinName: 'M. sternocleidomastoideus',
+    functionTr: 'Boyun fleksiyonu, ekstansiyonu, rotasyon ve baş postürü.',
+    tipTr: 'Ani/sarsıntılı tekrarlardan kaçın; hafif direnç ve izometrik tutuş kullan.',
+    region: MuscleRegionId.headNeck,
+    featuredExerciseIds: ['neck-curl', 'neck-extension', 'chin-tuck'],
+  ),
+
+  // ── Omuzlar (3 Ayrı Baş) ──
+  mm.Muscle.anteriorDeltoid: GranularMuscleInfo(
+    muscle: mm.Muscle.anteriorDeltoid,
+    nameTr: 'Ön Omuz (Anterior Deltoid)',
+    latinName: 'Pars clavicularis',
+    functionTr: 'Kolun öne kaldırılması ve baş üstü itiş gücü.',
+    tipTr: 'Ağır bench ve OHP zaten yoğun çalıştırır; ekstra izolasyon gerekirse kontrollü front raise ekle.',
+    region: MuscleRegionId.shoulders,
+    featuredExerciseIds: ['overhead-press', 'db-front-raise', 'incline-dumbbell-press'],
+  ),
+  mm.Muscle.lateralDeltoid: GranularMuscleInfo(
+    muscle: mm.Muscle.lateralDeltoid,
+    nameTr: 'Yan Omuz (Lateral Deltoid)',
+    latinName: 'Pars acromialis',
+    functionTr: 'Kolun yana açılması (abduksiyon) ve V-taper genişliği.',
+    tipTr: 'Kablo lateral raise alt noktada sabit gerilim verdiği için dambıldan üstündür.',
+    region: MuscleRegionId.shoulders,
+    featuredExerciseIds: ['lateral-raise', 'cable-lateral-raise', 'overhead-press'],
+  ),
+  mm.Muscle.posteriorDeltoid: GranularMuscleInfo(
+    muscle: mm.Muscle.posteriorDeltoid,
+    nameTr: 'Arka Omuz (Posterior Deltoid)',
+    latinName: 'Pars spinalis',
+    functionTr: 'Yatay açış, dış rotasyon ve dik omuz postürü.',
+    tipTr: 'En çok ihmal edilen omuz başıdır; her çekiş gününe face pull veya rear delt fly ekle.',
+    region: MuscleRegionId.shoulders,
+    featuredExerciseIds: ['rear-delt-fly', 'face-pull', 'external-rotation'],
+  ),
+
+  // ── Göğüs ──
+  mm.Muscle.upperPectoralis: GranularMuscleInfo(
+    muscle: mm.Muscle.upperPectoralis,
+    nameTr: 'Üst Göğüs (Klaviküler Baş)',
+    latinName: 'Pectoralis major — pars clavicularis',
+    functionTr: 'Eğimli itiş ve omuz fleksiyonu.',
+    tipTr: '30° eğim üst göğüs için altın standarttır; 60° omuza kaydırır.',
+    region: MuscleRegionId.chest,
+    featuredExerciseIds: ['incline-dumbbell-press', 'cable-chest-fly', 'push-up'],
+  ),
+  mm.Muscle.midLowerPectoralis: GranularMuscleInfo(
+    muscle: mm.Muscle.midLowerPectoralis,
+    nameTr: 'Orta & Alt Göğüs (Sternal Baş)',
+    latinName: 'Pectoralis major — pars sternocostalis',
+    functionTr: 'Yatay adduksiyon ve düz/aşağı itiş kuvveti.',
+    tipTr: 'Kürek kemiklerini geriye kilitleyip dip noktada derin esneme yakala.',
+    region: MuscleRegionId.chest,
+    featuredExerciseIds: ['barbell-bench-press', 'cable-chest-fly', 'push-up'],
+  ),
+
+  // ── Karın & Core ──
+  mm.Muscle.upperAbdominals: GranularMuscleInfo(
+    muscle: mm.Muscle.upperAbdominals,
+    nameTr: 'Üst Karın',
+    latinName: 'Rectus abdominis (üst segment)',
+    functionTr: 'Üst omurga fleksiyonu ve bracing.',
+    tipTr: 'Kablo crunch ile ilerleyici yük (progressive overload) uygula.',
+    region: MuscleRegionId.core,
+    featuredExerciseIds: ['cable-crunch', 'dead-bug'],
+  ),
+  mm.Muscle.lowerAbdominals: GranularMuscleInfo(
+    muscle: mm.Muscle.lowerAbdominals,
+    nameTr: 'Alt Karın',
+    latinName: 'Rectus abdominis (alt segment)',
+    functionTr: 'Pelvisin göğse doğru yuvarlanması (posterior pelvic tilt).',
+    tipTr: 'Bacakları savurmadan kalçayı yukarı yuvarla.',
+    region: MuscleRegionId.core,
+    featuredExerciseIds: ['hanging-leg-raise', 'dead-bug'],
+  ),
+  mm.Muscle.obliques: GranularMuscleInfo(
+    muscle: mm.Muscle.obliques,
+    nameTr: 'Yan Karın (Oblikler)',
+    latinName: 'Obliquus externus & internus',
+    functionTr: 'Gövde rotasyonu, yana eğilme ve anti-rotasyon dengesi.',
+    tipTr: 'Ağır side bend yerine yan plank ve anti-rotasyon hareketleri tercih et.',
+    region: MuscleRegionId.core,
+    featuredExerciseIds: ['side-plank', 'dead-bug', 'hanging-leg-raise'],
+  ),
+  mm.Muscle.groin: GranularMuscleInfo(
+    muscle: mm.Muscle.groin,
+    nameTr: 'Kasık & İç Adduktör',
+    latinName: 'Adductor longus / pectineus / gracilis',
+    functionTr: 'Kalça adduksiyonu ve kasık sakatlığı koruması.',
+    tipTr: 'Copenhagen plank futbolcu ve koşucularda kasık sakatlığını ciddi azaltır.',
+    region: MuscleRegionId.adductors,
+    featuredExerciseIds: ['copenhagen-plank', 'adductor-machine'],
+  ),
+
+  // ── Kollar (Biceps & Triceps) ──
+  mm.Muscle.longHeadBicep: GranularMuscleInfo(
+    muscle: mm.Muscle.longHeadBicep,
+    nameTr: 'Biceps Uzun Baş (Tepe / Peak)',
+    latinName: 'Biceps brachii — caput longum',
+    functionTr: 'Dirsek fleksiyonu ve dış kol yüksekliği.',
+    tipTr: 'Omuz gerideyken yapılan eğimli curl uzun başı maksimum esnetir.',
+    region: MuscleRegionId.biceps,
+    featuredExerciseIds: ['barbell-curl', 'hammer-curl'],
+  ),
+  mm.Muscle.shortHeadBicep: GranularMuscleInfo(
+    muscle: mm.Muscle.shortHeadBicep,
+    nameTr: 'Biceps Kısa Baş (İç Hacim)',
+    latinName: 'Biceps brachii — caput breve',
+    functionTr: 'İç kol genişliği ve supinasyon.',
+    tipTr: 'Geniş tutuş barbell curl ve preacher curl kısa başa odaklanır.',
+    region: MuscleRegionId.biceps,
+    featuredExerciseIds: ['barbell-curl', 'hammer-curl'],
+  ),
+  mm.Muscle.longHeadTriceps: GranularMuscleInfo(
+    muscle: mm.Muscle.longHeadTriceps,
+    nameTr: 'Triceps Uzun Baş',
+    latinName: 'Triceps brachii — caput longum',
+    functionTr: 'Baş üstünde maksimum gerilimle dirsek ve omuz ekstansiyonu.',
+    tipTr: 'MRI araştırmalarına göre baş üstü uzatma uzun baş büyümesinde liderdir.',
+    region: MuscleRegionId.triceps,
+    featuredExerciseIds: ['overhead-triceps-ext', 'triceps-pushdown'],
+  ),
+  mm.Muscle.lateralHeadTriceps: GranularMuscleInfo(
+    muscle: mm.Muscle.lateralHeadTriceps,
+    nameTr: 'Triceps Lateral Baş (At Nalı)',
+    latinName: 'Triceps brachii — caput laterale',
+    functionTr: 'Dış arka kol kütlesi ve kilitlenme gücü.',
+    tipTr: 'Halat pushdown dip noktasında kolları iki yana aç.',
+    region: MuscleRegionId.triceps,
+    featuredExerciseIds: ['triceps-pushdown', 'overhead-triceps-ext'],
+  ),
+  mm.Muscle.medialHeadTriceps: GranularMuscleInfo(
+    muscle: mm.Muscle.medialHeadTriceps,
+    nameTr: 'Triceps Medial Baş',
+    latinName: 'Triceps brachii — caput mediale',
+    functionTr: 'Tüm dirsek açılarında sürekli ekstansiyon desteği.',
+    tipTr: 'Tam eklem açıklığıyla yapılan tüm itiş ve uzatmalar çalıştırır.',
+    region: MuscleRegionId.triceps,
+    featuredExerciseIds: ['triceps-pushdown', 'barbell-bench-press'],
+  ),
+
+  // ── Bilek, Ön Kol & El ──
+  mm.Muscle.wristFlexors: GranularMuscleInfo(
+    muscle: mm.Muscle.wristFlexors,
+    nameTr: 'Bilek Fleksörleri (İç Ön Kol)',
+    latinName: 'Flexor carpi radialis / ulnaris',
+    functionTr: 'Avuç içi bilek bükme ve ağır kavrama kuvveti.',
+    tipTr: 'İç ön kol kütlesi için wrist curl ve farmer walk birleştir.',
+    region: MuscleRegionId.forearms,
+    featuredExerciseIds: ['wrist-curl', 'farmers-walk'],
+  ),
+  mm.Muscle.wristExtensors: GranularMuscleInfo(
+    muscle: mm.Muscle.wristExtensors,
+    nameTr: 'Bilek Ekstansörleri (Dış Ön Kol)',
+    latinName: 'Extensor carpi / brachioradialis',
+    functionTr: 'Bileği geriye kaldırma ve tenisçi dirseği koruması.',
+    tipTr: 'Reverse wrist curl ve hammer curl dış ön kolu dengeler.',
+    region: MuscleRegionId.forearms,
+    featuredExerciseIds: ['reverse-wrist-curl', 'hammer-curl'],
+  ),
+  mm.Muscle.hands: GranularMuscleInfo(
+    muscle: mm.Muscle.hands,
+    nameTr: 'El & Parmak Kavrama',
+    latinName: 'İntrinsik el kasları & derin fleksörler',
+    functionTr: 'Deadlift, barfiks ve taşıma hareketlerinde tutuş gücü.',
+    tipTr: 'Barfiks barında asılı kalma (dead hang) kavrama dayanıklılığını hızla artırır.',
+    region: MuscleRegionId.forearms,
+    featuredExerciseIds: ['farmers-walk', 'dead-hang', 'wrist-curl'],
+  ),
+
+  // ── Sırt & Trapez ──
+  mm.Muscle.upperTrapezius: GranularMuscleInfo(
+    muscle: mm.Muscle.upperTrapezius,
+    nameTr: 'Üst Trapez',
+    latinName: 'Trapezius — pars descendens',
+    functionTr: 'Omuz kaldırma (elevasyon) ve boyun desteği.',
+    tipTr: 'Shrug sırasında omuzları yuvarlama, dikey çek ve 1 sn sık.',
+    region: MuscleRegionId.upperBack,
+    featuredExerciseIds: ['barbell-shrug', 'farmers-walk'],
+  ),
+  mm.Muscle.trapsMiddle: GranularMuscleInfo(
+    muscle: mm.Muscle.trapsMiddle,
+    nameTr: 'Orta Trapez & Romboidler',
+    latinName: 'Trapezius transversa & rhomboidei',
+    functionTr: 'Kürek kemiklerini birbirine yaklaştırma (retraksiyon).',
+    tipTr: 'Her row hareketinde dirseklerden önce kürek kemiklerini çek.',
+    region: MuscleRegionId.upperBack,
+    featuredExerciseIds: ['barbell-row', 'face-pull'],
+  ),
+  mm.Muscle.lowerTrapezius: GranularMuscleInfo(
+    muscle: mm.Muscle.lowerTrapezius,
+    nameTr: 'Alt Trapez',
+    latinName: 'Trapezius — pars ascendens',
+    functionTr: 'Omuzların aşağı sabitlenmesi ve kambur duruş önleme.',
+    tipTr: 'Y-Raise ve face pull alt trapezi aktive etmek için birebirdir.',
+    region: MuscleRegionId.upperBack,
+    featuredExerciseIds: ['face-pull', 'pull-up'],
+  ),
+  mm.Muscle.lats: GranularMuscleInfo(
+    muscle: mm.Muscle.lats,
+    nameTr: 'Sırt Genişliği (Latissimus Dorsi)',
+    latinName: 'M. latissimus dorsi',
+    functionTr: 'Kolun aşağı ve geriye çekilmesi (V-taper).',
+    tipTr: 'Barfiks ve lat pulldown en yüksek esneme-yük profilini sağlar.',
+    region: MuscleRegionId.back,
+    featuredExerciseIds: ['pull-up', 'lat-pulldown', 'single-arm-db-row'],
+  ),
+  mm.Muscle.lowerBack: GranularMuscleInfo(
+    muscle: mm.Muscle.lowerBack,
+    nameTr: 'Bel (Erector Spinae)',
+    latinName: 'Iliocostalis / Longissimus / Spinalis',
+    functionTr: 'Omurga ekstansiyonu ve ağır kaldırışlarda gövde kilidi.',
+    tipTr: 'Geç toparlanır; ağır deadlift ve squat arasına yeterli dinlenme koy.',
+    region: MuscleRegionId.lowerBack,
+    featuredExerciseIds: ['conventional-deadlift', 'back-extension', 'romanian-deadlift'],
+  ),
+
+  // ── Bacak & Kalça ──
+  mm.Muscle.gluteusMaximus: GranularMuscleInfo(
+    muscle: mm.Muscle.gluteusMaximus,
+    nameTr: 'Büyük Kalça (Gluteus Maximus)',
+    latinName: 'M. gluteus maximus',
+    functionTr: 'En güçlü kalça ekstansörü; sprint, sıçrama ve squat gücü.',
+    tipTr: 'Hip thrust tepe gerilim, RDL ve derin squat esneme gerilimi verir.',
+    region: MuscleRegionId.glutes,
+    featuredExerciseIds: ['hip-thrust', 'bulgarian-split-squat', 'romanian-deadlift'],
+  ),
+  mm.Muscle.gluteusMedius: GranularMuscleInfo(
+    muscle: mm.Muscle.gluteusMedius,
+    nameTr: 'Yan Kalça (Gluteus Medius)',
+    latinName: 'M. gluteus medius',
+    functionTr: 'Tek bacak dengesi, pelvis stabilitesi ve abduksiyon.',
+    tipTr: 'Dizlerin içe çökmesini (valgus) önler; yan açış ve tek bacak çalış.',
+    region: MuscleRegionId.glutes,
+    featuredExerciseIds: ['bulgarian-split-squat', 'hip-thrust'],
+  ),
+  mm.Muscle.outerQuadricep: GranularMuscleInfo(
+    muscle: mm.Muscle.outerQuadricep,
+    nameTr: 'Dış Ön Uyluk (Vastus Lateralis)',
+    latinName: 'M. vastus lateralis',
+    functionTr: 'Uyluk dış genişliği (sweep) ve diz ekstansiyonu.',
+    tipTr: 'Dar-orta duruş squat ve derin leg press dış quad’ı öne çıkarır.',
+    region: MuscleRegionId.quadriceps,
+    featuredExerciseIds: ['barbell-back-squat', 'leg-extension'],
+  ),
+  mm.Muscle.rectusFemoris: GranularMuscleInfo(
+    muscle: mm.Muscle.rectusFemoris,
+    nameTr: 'Ön Orta Uyluk (Rectus Femoris)',
+    latinName: 'M. rectus femoris',
+    functionTr: 'Çift eklemli: hem diz açma hem kalça bükme.',
+    tipTr: 'Squat bu başı tam uyaramaz; mutlaka leg extension ekle.',
+    region: MuscleRegionId.quadriceps,
+    featuredExerciseIds: ['leg-extension', 'goblet-squat'],
+  ),
+  mm.Muscle.innerQuadricep: GranularMuscleInfo(
+    muscle: mm.Muscle.innerQuadricep,
+    nameTr: 'İç Ön Uyluk / Diz Koruması (VMO)',
+    latinName: 'M. vastus medialis',
+    functionTr: 'Diz kapağı (patella) stabilitesi ve tam diz açma.',
+    tipTr: 'Derin diz fleksiyonu (tam çömelme) VMO’yu maksimum aktive eder.',
+    region: MuscleRegionId.quadriceps,
+    featuredExerciseIds: ['barbell-back-squat', 'leg-extension', 'bulgarian-split-squat'],
+  ),
+  mm.Muscle.innerThigh: GranularMuscleInfo(
+    muscle: mm.Muscle.innerThigh,
+    nameTr: 'İç Uyluk (Adduktör / Sartorius)',
+    latinName: 'M. adductor magnus & sartorius',
+    functionTr: 'Kalça adduksiyonu ve squat dibinden güçlü çıkış.',
+    tipTr: 'Adductor makinesi ve Copenhagen plank kasık gücünü artırır.',
+    region: MuscleRegionId.adductors,
+    featuredExerciseIds: ['adductor-machine', 'copenhagen-plank'],
+  ),
+  mm.Muscle.lateralHamstrings: GranularMuscleInfo(
+    muscle: mm.Muscle.lateralHamstrings,
+    nameTr: 'Dış Arka Bacak (Biceps Femoris)',
+    latinName: 'M. biceps femoris',
+    functionTr: 'Diz bükme ve kalça ekstansiyonu.',
+    tipTr: 'Hem RDL (hinge) hem seated leg curl (diz bükme) birlikte yap.',
+    region: MuscleRegionId.hamstrings,
+    featuredExerciseIds: ['romanian-deadlift', 'seated-leg-curl'],
+  ),
+  mm.Muscle.medialHamstrings: GranularMuscleInfo(
+    muscle: mm.Muscle.medialHamstrings,
+    nameTr: 'İç Arka Bacak (Semitendinosus)',
+    latinName: 'Semitendinosus & semimembranosus',
+    functionTr: 'Patlayıcı koşu ve diz stabilizasyonu.',
+    tipTr: 'Oturarak leg curl esnetilmiş pozisyonda üstün büyüme sağlar.',
+    region: MuscleRegionId.hamstrings,
+    featuredExerciseIds: ['seated-leg-curl', 'romanian-deadlift'],
+  ),
+
+  // ── Baldır, Kaval & Ayak Bileği ──
+  mm.Muscle.gastrocnemius: GranularMuscleInfo(
+    muscle: mm.Muscle.gastrocnemius,
+    nameTr: 'Üst Baldır (Gastrocnemius)',
+    latinName: 'M. gastrocnemius',
+    functionTr: 'Düz dizde parmak ucuna kalkma (plantarfleksiyon).',
+    tipTr: 'Dip noktada 2 sn bekle; Aşil tendonunun zıplamasını değil kası kullan.',
+    region: MuscleRegionId.calves,
+    featuredExerciseIds: ['standing-calf-raise'],
+  ),
+  mm.Muscle.soleus: GranularMuscleInfo(
+    muscle: mm.Muscle.soleus,
+    nameTr: 'Derin Baldır (Soleus)',
+    latinName: 'M. soleus',
+    functionTr: 'Bükülü dizde dayanıklılık ve baldır genişliği.',
+    tipTr: 'Diz 90° bükülü oturarak calf raise soleusu izole eder.',
+    region: MuscleRegionId.calves,
+    featuredExerciseIds: ['seated-calf-raise', 'standing-calf-raise'],
+  ),
+  mm.Muscle.tibialis: GranularMuscleInfo(
+    muscle: mm.Muscle.tibialis,
+    nameTr: 'Ön Kaval & Bilek (Tibialis Anterior)',
+    latinName: 'M. tibialis anterior & peroneals',
+    functionTr: 'Ayak ucunu yukarı çekme (dorsifleksiyon) ve shin-splint koruması.',
+    tipTr: 'Diz ağrısı ve kaval yanması yaşayanlar için en kritik eksik kastır.',
+    region: MuscleRegionId.calves,
+    featuredExerciseIds: ['tibialis-raise', 'ankle-eversion-band'],
+  ),
+  mm.Muscle.feet: GranularMuscleInfo(
+    muscle: mm.Muscle.feet,
+    nameTr: 'Ayak Bileği & Ayak İntrinsik Kasları',
+    latinName: 'Fibularis (Peroneal) & Plantar Grup',
+    functionTr: 'Ayak bileği burkulma koruması, kavis desteği ve denge.',
+    tipTr: 'Direnç bandı ile ayak bileği dışa/içe çevirme (eversion/inversion) uygula.',
+    region: MuscleRegionId.calves,
+    featuredExerciseIds: ['ankle-eversion-band', 'tibialis-raise'],
+  ),
+};
