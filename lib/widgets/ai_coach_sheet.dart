@@ -4,6 +4,7 @@ import '../services/health_ai_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'athletic_widgets.dart';
+import 'exercise_detail_sheet.dart';
 
 /// Opens the globally accessible AI Coach & Health Adaptation modal.
 /// Clearly labeled as AI, non-medical, and requires explicit user confirmation
@@ -30,7 +31,18 @@ void showAiCoachSheet(BuildContext context, AppState state) {
 class _ChatMessage {
   final bool isUser;
   final String text;
-  const _ChatMessage({required this.isUser, required this.text});
+  final String? actionType;
+  final String? actionLabel;
+  final AiCustomWorkoutPlan? workoutPlan;
+  final Exercise? exercise;
+  const _ChatMessage({
+    required this.isUser,
+    required this.text,
+    this.actionType,
+    this.actionLabel,
+    this.workoutPlan,
+    this.exercise,
+  });
 }
 
 class _AiCoachContent extends StatefulWidget {
@@ -89,16 +101,36 @@ class _AiCoachContentState extends State<_AiCoachContent> {
     final q = text.trim();
     if (q.isEmpty) return;
     _chatCtrl.clear();
-    final reply = HealthAiService.answerQuestion(
+    final st = widget.state;
+    final prevAi = _chat.where((m) => !m.isUser).map((m) => m.text).toList();
+    final reply = HealthAiService.answerQuestionRich(
       question: q,
-      profile: widget.state.userProfile,
-      sessions: widget.state.sessions,
-      macros: widget.state.calibratedMacros,
-      allExercises: widget.state.allExercises,
+      profile: st.userProfile,
+      sessions: st.sessions,
+      macros: st.calibratedMacros,
+      allExercises: st.allExercises,
+      weeklySchedule: st.weeklySchedule,
+      consumedCalories: st.consumedCalories,
+      consumedProtein: st.consumedProtein,
+      waterMlToday: st.waterMlToday,
+      activeSupplements: st.supplements
+          .where((s) => s.takenToday)
+          .map((s) => s.name)
+          .toList(),
+      previousReplies: prevAi,
     );
     setState(() {
       _chat.add(_ChatMessage(isUser: true, text: q));
-      _chat.add(_ChatMessage(isUser: false, text: reply));
+      _chat.add(
+        _ChatMessage(
+          isUser: false,
+          text: reply.text,
+          actionType: reply.actionType,
+          actionLabel: reply.actionLabel,
+          workoutPlan: reply.workoutPlan,
+          exercise: reply.referencedExercise,
+        ),
+      );
     });
   }
 
@@ -475,10 +507,11 @@ class _AiCoachContentState extends State<_AiCoachContent> {
 
   Widget _buildChatTab() {
     const quickPrompts = [
+      'Bench press nasıl yapılır?',
+      'Salı omuz ve kol programı yap',
+      'Evde ekipmansız bacak listesi hazırla',
+      'Kalori ve protein durumum',
       'Bel ağrım var ne yapmalıyım?',
-      'Kalori ve makro durumum nedir?',
-      'Gelişim özetimi göster',
-      'Göbek yağını nasıl eritirim?',
     ];
 
     return Column(
@@ -515,23 +548,235 @@ class _AiCoachContentState extends State<_AiCoachContent> {
                   padding: const EdgeInsets.all(13),
                   constraints: const BoxConstraints(maxWidth: 420),
                   decoration: BoxDecoration(
-                    color: m.isUser
-                        ? AppColors.voltSoft
-                        : AppColors.surfaceElevated,
+                    gradient: m.isUser ? AppColors.primaryGradient : null,
+                    color: m.isUser ? null : AppColors.surfaceElevated,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: m.isUser
-                          ? const Color(0x55C6FF00)
+                          ? AppColors.borderStrong
                           : AppColors.border,
                     ),
                   ),
-                  child: Text(
-                    m.text,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      color: AppColors.textPrimary,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        m.text,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: m.isUser
+                              ? Colors.white
+                              : AppColors.textPrimary,
+                        ),
+                      ),
+                      if (!m.isUser && m.exercise != null) ...[
+                        const SizedBox(height: 10),
+                        InkWell(
+                          onTap: () => showExerciseDetailSheet(
+                            context,
+                            widget.state,
+                            m.exercise!,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              gradient: AppColors.heroCardGradient,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.borderStrong),
+                            ),
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    width: 52,
+                                    height: 52,
+                                    color: AppColors.bg,
+                                    child: m.exercise!.imageUrl != null
+                                        ? Image.network(
+                                            m.exercise!.imageUrl!,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) =>
+                                                const Icon(
+                                              Icons.fitness_center_rounded,
+                                              color: AppColors.volt,
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.fitness_center_rounded,
+                                            color: AppColors.volt,
+                                          ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        m.exercise!.nameTr,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${m.exercise!.recommendedSetsReps} • Görsel & Form Detayı >',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.volt,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.play_circle_fill_rounded,
+                                  color: AppColors.volt,
+                                  size: 26,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (!m.isUser && m.workoutPlan != null) ...[
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: () async {
+                              final plan = m.workoutPlan!;
+                              final st = widget.state;
+                              final dayName =
+                                  turkishWeekdays[plan.targetWeekday - 1];
+                              await st.updateScheduleDay(
+                                WeeklyScheduleEntry(
+                                  weekday: plan.targetWeekday,
+                                  title: plan.title,
+                                  customSlots: plan.slots,
+                                ),
+                              );
+                              st.addCustomProgram(
+                                WorkoutProgram(
+                                  id: 'ai-prog-${DateTime.now().millisecondsSinceEpoch}',
+                                  name: plan.title,
+                                  subtitle: '$dayName • AI Özel Plan',
+                                  descriptionTr: plan.rationaleTr,
+                                  level: 'intermediate',
+                                  daysPerWeek: 1,
+                                  goalTr: st.userProfile.goal,
+                                  days: [
+                                    ProgramDay(
+                                      id: 'ai-day-${DateTime.now().millisecondsSinceEpoch}',
+                                      name: '$dayName • ${plan.title}',
+                                      focusTr:
+                                          '${plan.slots.length} Hareket • AI Tarafından Üretildi',
+                                      exercises: plan.slots,
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (!mounted) return;
+                              Navigator.pop(context);
+                              st.setTab(2);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '${plan.title} ($dayName) çalışma yerine eklendi!',
+                                  ),
+                                ),
+                              );
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.emerald,
+                              foregroundColor: Colors.black,
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                            ),
+                            icon: const Icon(
+                              Icons.playlist_add_check_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              'Çalışma Yerine Ekle (${turkishWeekdays[m.workoutPlan!.targetWeekday - 1]})',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (!m.isUser &&
+                          m.actionType != null &&
+                          m.actionLabel != null) ...[
+                        const SizedBox(height: 10),
+                        InkWell(
+                          onTap: () {
+                            if (m.actionType == 'schedule') {
+                              _generateProposal();
+                              setState(() => _mode = 0);
+                            } else if (m.actionType == 'nutrition') {
+                              Navigator.pop(context);
+                              widget.state.openDietTab();
+                            } else if (m.actionType == 'progress') {
+                              Navigator.pop(context);
+                              widget.state.setProgressSubTab(0);
+                              widget.state.setTab(3);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: AppColors.heroCardGradient,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.borderStrong),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  m.actionType == 'nutrition'
+                                      ? Icons.restaurant_rounded
+                                      : m.actionType == 'progress'
+                                          ? Icons.bar_chart_rounded
+                                          : Icons.auto_fix_high_rounded,
+                                  size: 16,
+                                  color: AppColors.volt,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    m.actionLabel!,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 16,
+                                  color: AppColors.volt,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               );

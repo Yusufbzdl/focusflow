@@ -7,6 +7,7 @@ import 'screens/exercises_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/live_workout_screen.dart';
 import 'screens/nutrition_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/programs_screen.dart';
 import 'state/app_state.dart';
@@ -49,8 +50,19 @@ class _FocusFlowFitAppState extends State<FocusFlowFitApp> {
         return MaterialApp(
           title: 'FocusFlow 3D — Akıllı Fitness & Koçluk',
           debugShowCheckedModeBanner: false,
-          theme: buildFocusFlowTheme(),
-          home: _AppShell(state: _state),
+          theme: buildFocusFlowLightTheme(),
+          darkTheme: buildFocusFlowTheme(),
+          themeMode: _state.isDarkTheme ? ThemeMode.dark : ThemeMode.light,
+          builder: (ctx, child) {
+            final mq = MediaQuery.of(ctx);
+            return MediaQuery(
+              data: mq.copyWith(disableAnimations: _state.reduceMotion),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: _state.hasCompletedOnboarding
+              ? _AppShell(state: _state)
+              : OnboardingScreen(state: _state),
         );
       },
     );
@@ -70,7 +82,6 @@ class _AppShell extends StatefulWidget {
 class _AppShellState extends State<_AppShell> {
   int _muscleSubTab = 0; // 0: Kas Haritası, 1: Hareket Kütüphanesi
   int _workoutSubTab = 0; // 0: Programlar, 1: Geçmiş & Analitik
-  int _progressSubTab = 0; // 0: Gelişimim (Vücut), 1: Beslenme Takibi
 
   static const _items = [
     (Icons.home_rounded, 'Ana Sayfa'),
@@ -81,11 +92,10 @@ class _AppShellState extends State<_AppShell> {
   ];
 
   int _normalizeTab(int raw) {
-    if (raw == 4) return 2;
+    if (raw >= 0 && raw < 5) return raw;
     if (raw == 6) return 2;
     if (raw == 7) return 4;
     if (raw == 5) return 3;
-    if (raw >= 0 && raw < 5) return raw;
     return 0;
   }
 
@@ -147,15 +157,14 @@ class _AppShellState extends State<_AppShell> {
               child: SegmentedButton<int>(
                 segments: const [
                   ButtonSegment(value: 0, label: Text('Gelişimim')),
-                  ButtonSegment(value: 1, label: Text('Beslenme Takibi')),
+                  ButtonSegment(value: 1, label: Text('Diyet & Beslenme')),
                 ],
-                selected: {_progressSubTab},
-                onSelectionChanged: (s) =>
-                    setState(() => _progressSubTab = s.first),
+                selected: {state.progressSubTab},
+                onSelectionChanged: (s) => state.setProgressSubTab(s.first),
               ),
             ),
             Expanded(
-              child: _progressSubTab == 0
+              child: state.progressSubTab == 0
                   ? DigitalTwinScreen(state: state)
                   : NutritionScreen(state: state),
             ),
@@ -173,6 +182,7 @@ class _AppShellState extends State<_AppShell> {
     final state = widget.state;
     final tab = _normalizeTab(state.currentTab);
     final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
       body: Stack(
@@ -189,20 +199,26 @@ class _AppShellState extends State<_AppShell> {
                   child: Column(
                     children: [
                       const SizedBox(height: 22),
-                      Container(
-                        width: 42,
-                        height: 42,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          gradient: AppColors.primaryGradient,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Text(
-                          '3D',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 15,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset(
+                          'assets/images/app_logo.png',
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 44,
+                            height: 44,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              gradient: AppColors.primaryGradient,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(
+                              Icons.accessibility_new_rounded,
+                              color: Colors.white,
+                              size: 22,
+                            ),
                           ),
                         ),
                       ),
@@ -268,17 +284,20 @@ class _AppShellState extends State<_AppShell> {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 960),
-                      child: _buildBody(tab),
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: isWide ? 0 : 72),
+                        child: _buildBody(tab),
+                      ),
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          // Globally accessible AI Coach floating button
+          // Globally accessible AI Coach floating button (respects system nav bar)
           Positioned(
             right: 18,
-            bottom: isWide ? 24 : 92,
+            bottom: isWide ? 24 : 84 + bottomInset,
             child: Material(
               color: Colors.transparent,
               child: InkWell(
@@ -329,61 +348,77 @@ class _AppShellState extends State<_AppShell> {
           ),
           if (!isWide)
             Positioned(
-              left: 16,
-              right: 16,
-              bottom: 16,
-              child: Container(
-                height: 64,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xF0131022),
+              left: 12,
+              right: 12,
+              bottom: 10 + bottomInset,
+              child: Material(
+                color: const Color(0xF5131022),
+                elevation: 8,
+                shadowColor: const Color(0x66000000),
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.borderStrong),
+                  side: const BorderSide(color: AppColors.borderStrong),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: _items.asMap().entries.map((entry) {
-                    final i = entry.key;
-                    final active = tab == i;
-                    return InkWell(
-                      onTap: () => state.setTab(i),
-                      borderRadius: BorderRadius.circular(999),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: active ? 14 : 9,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: active ? AppColors.primaryGradient : null,
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  height: 62,
+                  child: Row(
+                    children: _items.asMap().entries.map((entry) {
+                      final i = entry.key;
+                      final active = tab == i;
+                      return Expanded(
+                        flex: active ? 2 : 1,
+                        child: InkWell(
+                          onTap: () => state.setTab(i),
                           borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              entry.value.$1,
-                              size: 20,
-                              color: active
-                                  ? Colors.white
-                                  : AppColors.textSecondary,
-                            ),
-                            if (active) ...[
-                              const SizedBox(width: 5),
-                              Text(
-                                entry.value.$2,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
+                          child: Center(
+                            child: AnimatedContainer(
+                              duration: state.reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 180),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: active ? 10 : 6,
+                                vertical: 8,
                               ),
-                            ],
-                          ],
+                              decoration: BoxDecoration(
+                                gradient: active
+                                    ? AppColors.primaryGradient
+                                    : null,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    entry.value.$1,
+                                    size: 20,
+                                    color: active
+                                        ? Colors.white
+                                        : AppColors.textSecondary,
+                                  ),
+                                  if (active) ...[
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        entry.value.$2,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    );
-                  }).toList(),
+                      );
+                    }).toList(),
+                  ),
                 ),
               ),
             ),

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/fitness_models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/athletic_widgets.dart';
+import '../widgets/packages_section.dart';
 import 'coaching_screen.dart';
 import 'digital_twin_screen.dart';
 
@@ -57,7 +59,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         .length;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 120),
       children: [
         // Top Settings Row
         Row(
@@ -71,13 +73,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 letterSpacing: -0.6,
               ),
             ),
-            IconButton.outlined(
-              tooltip: 'Profil, Sağlık Kısıtları & Gizlilik',
+            FilledButton.tonalIcon(
               onPressed: () => showProfileSettingsModal(context, state),
-              style: IconButton.styleFrom(
-                side: const BorderSide(color: AppColors.borderStrong),
-              ),
-              icon: const Icon(Icons.settings_outlined, size: 20),
+              icon: const Icon(Icons.edit_rounded, size: 16),
+              label: const Text('Düzenle'),
             ),
           ],
         ),
@@ -91,6 +90,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               RealisticBodyAvatar(
                 bodyFatPct: p.bodyFatPct,
+                waistCm: p.waistCm,
                 isMale: p.isMale,
                 height: 185,
               ),
@@ -222,6 +222,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         const SizedBox(height: 12),
 
+        // Görünüm & Erişilebilirlik (PDF Bölüm 3 & 13: Açık Tema + Hareket Azaltma)
+        BentoCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionLabel('Görünüm & Erişilebilirlik'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  'Koyu Tema',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  state.isDarkTheme
+                      ? 'Koyu uzay-mor tema aktif'
+                      : 'Açık tema aktif',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                value: state.isDarkTheme,
+                activeThumbColor: AppColors.volt,
+                onChanged: state.setDarkTheme,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  'Hareketleri Azalt',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Erişilebilirlik için geçiş animasyonlarını kapatır',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                value: state.reduceMotion,
+                activeThumbColor: AppColors.volt,
+                onChanged: state.setReduceMotion,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
         // Koçluk Merkezi & Form Video Analizi
         BentoCard(
           gradient: AppColors.heroCardGradient,
@@ -268,7 +317,178 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+
+        // İsteğe Bağlı Program & Yedek Paylaşımı (PDF Bölüm 10)
+        BentoCard(
+          onTap: () async {
+            final backup = state.exportBackupJson();
+            await Clipboard.setData(ClipboardData(text: backup));
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Antrenman yedeğin ve programların panoya kopyalandı (fotoğraf/sağlık verisi hariç).',
+                  ),
+                ),
+              );
+            }
+          },
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.cyanSoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.share_rounded,
+                  color: AppColors.cyan,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Program & Yedek Paylaşımı',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'İsteğe bağlı: sadece program ve antrenman geçmişini panoya kopyalar.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.copy_rounded, size: 18, color: AppColors.cyan),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Görsel Ekran 8: Premium Üyelik & Paketler Kartı
+        BentoCard(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF2D1E0E), Color(0xFF1A1228)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderColor: const Color(0x66FBBF24),
+          onTap: () => _showPackagesModal(context, state),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0x22FBBF24),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.workspace_premium_rounded,
+                  color: AppColors.gold,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Premium Üyelik',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.gold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Aktif plan: ${state.activePlanTier.toUpperCase()} • Daha fazlasını keşfet!',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Text(
+                    'Yükselt',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: state.signOutToOnboarding,
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Hesap Değiştir / Giriş Ekranına Dön'),
+          ),
+        ),
       ],
+    );
+  }
+
+  void _showPackagesModal(BuildContext context, AppState state) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.82,
+        maxChildSize: 0.94,
+        builder: (_, scrollCtrl) => ListView(
+          controller: scrollCtrl,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.borderStrong,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            PackagesSection(state: state),
+          ],
+        ),
+      ),
     );
   }
 }

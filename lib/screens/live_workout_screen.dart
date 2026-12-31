@@ -150,10 +150,10 @@ class _LiveWorkoutScreenState extends State<LiveWorkoutScreen> {
                 ),
                 const SizedBox(height: 20),
                 FilledButton.icon(
-                  onPressed: () => state.setTab(3),
+                  onPressed: () => state.setTab(2),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.volt,
-                    foregroundColor: Colors.black,
+                    foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -213,7 +213,52 @@ class _LiveWorkoutScreenState extends State<LiveWorkoutScreen> {
                   onPressed: w.exercises.any((exercise) => exercise.sets.any(
                         (set) => set.completed && set.type != SetType.warmup,
                       ))
-                      ? state.finishWorkout
+                      ? () {
+                          final completedSets = w.exercises.fold<int>(
+                            0,
+                            (s, ex) =>
+                                s +
+                                ex.sets
+                                    .where((x) =>
+                                        x.completed && x.type != SetType.warmup)
+                                    .length,
+                          );
+                          final mins = DateTime.now()
+                              .difference(w.startedAt)
+                              .inMinutes
+                              .clamp(1, 300);
+                          showDialog(
+                            context: context,
+                            builder: (dCtx) => AlertDialog(
+                              backgroundColor: AppColors.surface,
+                              title: const Text('Antrenmanı Tamamla'),
+                              content: Text(
+                                '${w.dayName}\n'
+                                '• Süre: $mins dk\n'
+                                '• Tamamlanan Set: $completedSets\n'
+                                '• Toplam Tonaj: ${w.totalVolume.round()} kg\n\n'
+                                'Antrenmanı kaydedip bitirmek istiyor musun?',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dCtx),
+                                  child: const Text('Devam Et'),
+                                ),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppColors.emerald,
+                                    foregroundColor: Colors.black,
+                                  ),
+                                  onPressed: () {
+                                    Navigator.pop(dCtx);
+                                    state.finishWorkout();
+                                  },
+                                  child: const Text('Kaydet & Bitir'),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
                       : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.emerald,

@@ -126,3 +126,80 @@ ThemeData buildFocusFlowTheme() {
     dividerColor: AppColors.border,
   );
 }
+
+ThemeData buildFocusFlowLightTheme() {
+  const lightBg = Color(0xFFF5F3FF);
+  const lightSurface = Color(0xFFFFFFFF);
+  const lightText = Color(0xFF1E1B4B);
+  const lightMuted = Color(0xFF6B7280);
+  const lightBorder = Color(0x1F6D28D9);
+
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.light,
+    scaffoldBackgroundColor: lightBg,
+    colorScheme: const ColorScheme.light(
+      primary: AppColors.voltDeep,
+      onPrimary: Colors.white,
+      secondary: AppColors.cyan,
+      onSecondary: Colors.black,
+      surface: lightSurface,
+      onSurface: lightText,
+      error: AppColors.coral,
+    ),
+    textTheme: const TextTheme(
+      displaySmall: TextStyle(
+        fontSize: 32,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -1.0,
+        color: lightText,
+      ),
+      headlineMedium: TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.6,
+        color: lightText,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.3,
+        color: lightText,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: lightText,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 13.5,
+        color: lightMuted,
+        height: 1.45,
+      ),
+      labelSmall: TextStyle(
+        fontSize: 10.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.0,
+        color: lightMuted,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: lightSurface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: lightBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: lightBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.voltDeep, width: 1.4),
+      ),
+    ),
+    dividerColor: lightBorder,
+  );
+}

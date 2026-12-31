@@ -51,7 +51,83 @@ class _CoachingScreenState extends State<CoachingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SectionLabel('Haftalık kontrol'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const SectionLabel('Haftalık kontrol'),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () {
+                        state.addMessage(
+                          '📅 Randevu Talebi: Bu hafta 15 dk form & program görüşmesi planlamak istiyorum.',
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Randevu talebin koça iletildi.'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.calendar_today_rounded,
+                        size: 14,
+                        color: AppColors.volt,
+                      ),
+                      label: const Text(
+                        'Randevu',
+                        style: TextStyle(fontSize: 11.5, color: AppColors.volt),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Koçu Şikâyet Et / Engelle',
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (dCtx) => AlertDialog(
+                            backgroundColor: AppColors.surface,
+                            title: const Text('Koç Güvenliği & Şikâyet'),
+                            content: const Text(
+                              'Uygunsuz davranış veya tıbbi sınır ihlali durumunda koç bağlantısını hemen sonlandırabilir ve ölçüm paylaşımını kapatabilirsin.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(dCtx),
+                                child: const Text('Vazgeç'),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.coral,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () {
+                                  final p = state.userProfile;
+                                  p.shareMeasurementsWithCoach = false;
+                                  state.updateUserProfile(p);
+                                  Navigator.pop(dCtx);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Koçla veri paylaşımı kapatıldı ve bildirim kaydedildi.',
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: const Text('Paylaşımı Kes & Bildir'),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.flag_outlined,
+                        size: 18,
+                        color: AppColors.coral,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
             const SizedBox(height: 6),
             Text(
               last == null
@@ -304,9 +380,14 @@ class _CoachingScreenState extends State<CoachingScreen> {
                     reps: reps,
                     mediaPath: file.path,
                   );
+                  final tip = exercise.commonMistakesTr.isNotEmpty
+                      ? exercise.commonMistakesTr.first
+                      : 'Nötr omurga ve kontrollü tempo koru.';
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Form videosu inceleme listesine eklendi.'),
+                    SnackBar(
+                      content: Text(
+                        'Video eklendi! AI Teknik İpucu (teşhis değildir): $tip',
+                      ),
                     ),
                   );
                 },

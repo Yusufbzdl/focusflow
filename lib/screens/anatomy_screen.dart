@@ -24,8 +24,6 @@ class AnatomyScreen extends StatefulWidget {
 class _AnatomyScreenState extends State<AnatomyScreen> {
   int _visibleExerciseCount = 16;
   mm.Muscle _granular = mm.Muscle.midLowerPectoralis;
-  mm.AnatomyGender _gender = mm.AnatomyGender.male;
-  mm.AnatomyStyle _style = mm.AnatomyStyle.minimal;
   bool _isFrontView = true;
   String _search = '';
 
@@ -61,6 +59,9 @@ class _AnatomyScreenState extends State<AnatomyScreen> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
+    final profileGender = state.userProfile.isMale
+        ? mm.AnatomyGender.male
+        : mm.AnatomyGender.female;
     final info = granularMuscleCatalog[_granular]!;
     final searchMatches = _matchingMuscles(_search);
     final fatigue = computeMuscleFatigue7d(state.sessions, state.exerciseMap);
@@ -163,7 +164,7 @@ class _AnatomyScreenState extends State<AnatomyScreen> {
         ],
         const SizedBox(height: 14),
 
-        // Görsel Ekran 2: Ön / Arka Görünüm + Sağda Dikey Kas Pill'leri
+        // Sadeleştirilmiş Ön / Arka Görünüm & Detaylı 36 Kas Atlası
         BentoCard(
           gradient: AppColors.heroCardGradient,
           borderColor: AppColors.borderStrong,
@@ -179,80 +180,23 @@ class _AnatomyScreenState extends State<AnatomyScreen> {
                 onSelectionChanged: (s) =>
                     setState(() => _isFrontView = s.first),
               ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _TinyModePill(
-                    'Detaylı',
-                    _style == mm.AnatomyStyle.advanced,
-                    () => setState(() {
-                      _style = mm.AnatomyStyle.advanced;
-                      _gender = mm.AnatomyGender.male;
-                    }),
-                  ),
-                  const SizedBox(width: 6),
-                  _TinyModePill(
-                    'Erkek',
-                    _style == mm.AnatomyStyle.minimal &&
-                        _gender == mm.AnatomyGender.male,
-                    () => setState(() {
-                      _style = mm.AnatomyStyle.minimal;
-                      _gender = mm.AnatomyGender.male;
-                    }),
-                  ),
-                  const SizedBox(width: 6),
-                  _TinyModePill(
-                    'Kadın',
-                    _style == mm.AnatomyStyle.minimal &&
-                        _gender == mm.AnatomyGender.female,
-                    () => setState(() {
-                      _style = mm.AnatomyStyle.minimal;
-                      _gender = mm.AnatomyGender.female;
-                    }),
-                  ),
-                ],
-              ),
               const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    flex: 5,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: InteractiveBodySilhouette(
-                        isFront: _isFrontView,
-                        selected: info.region,
-                        selectedGranular: _granular,
-                        gender: _gender,
-                        style: _style,
-                        fatigue: const {},
-                        heatmap: false,
-                        whiteStudio: true,
-                        onSelect: state.selectMuscle,
-                        onSelectGranular: (m) => setState(() => _granular = m),
-                      ),
-                    ),
+              Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: InteractiveBodySilhouette(
+                    isFront: _isFrontView,
+                    selected: info.region,
+                    selectedGranular: _granular,
+                    gender: profileGender,
+                    style: mm.AnatomyStyle.advanced,
+                    fatigue: const {},
+                    heatmap: false,
+                    whiteStudio: true,
+                    onSelect: state.selectMuscle,
+                    onSelectGranular: (m) => setState(() => _granular = m),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 3,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _QuickRegionPill('Göğüs', mm.Muscle.midLowerPectoralis, true, info.region == MuscleRegionId.chest, (m, f) => setState(() { _granular = m; _isFrontView = f; })),
-                        _QuickRegionPill('Omuz', mm.Muscle.anteriorDeltoid, true, info.region == MuscleRegionId.shoulders, (m, f) => setState(() { _granular = m; _isFrontView = f; })),
-                        _QuickRegionPill('Sırt', mm.Muscle.lats, false, info.region == MuscleRegionId.back, (m, f) => setState(() { _granular = m; _isFrontView = f; })),
-                        _QuickRegionPill('Kol', mm.Muscle.longHeadBicep, true, info.region == MuscleRegionId.biceps || info.region == MuscleRegionId.triceps, (m, f) => setState(() { _granular = m; _isFrontView = f; })),
-                        _QuickRegionPill('Karın', mm.Muscle.upperAbdominals, true, info.region == MuscleRegionId.core, (m, f) => setState(() { _granular = m; _isFrontView = f; })),
-                        _QuickRegionPill('Bacak', mm.Muscle.rectusFemoris, true, info.region == MuscleRegionId.quadriceps || info.region == MuscleRegionId.hamstrings, (m, f) => setState(() { _granular = m; _isFrontView = f; })),
-                        _QuickRegionPill('Kalça', mm.Muscle.gluteusMaximus, false, info.region == MuscleRegionId.glutes, (m, f) => setState(() { _granular = m; _isFrontView = f; })),
-                        _QuickRegionPill('Baldır', mm.Muscle.gastrocnemius, false, info.region == MuscleRegionId.calves, (m, f) => setState(() { _granular = m; _isFrontView = f; })),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -497,85 +441,6 @@ class _AnatomyScreenState extends State<AnatomyScreen> {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _QuickRegionPill extends StatelessWidget {
-  final String label;
-  final mm.Muscle target;
-  final bool front;
-  final bool selected;
-  final void Function(mm.Muscle, bool) onTap;
-  const _QuickRegionPill(
-    this.label,
-    this.target,
-    this.front,
-    this.selected,
-    this.onTap,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: InkWell(
-        onTap: () => onTap(target, front),
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            gradient: selected ? AppColors.primaryGradient : null,
-            color: selected ? null : AppColors.bg,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? AppColors.volt : AppColors.border,
-            ),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : AppColors.textSecondary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TinyModePill extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _TinyModePill(this.label, this.selected, this.onTap);
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.coral : AppColors.bg,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected ? AppColors.coral : AppColors.border,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: selected ? Colors.white : AppColors.textSecondary,
-          ),
-        ),
-      ),
     );
   }
 }

@@ -385,7 +385,7 @@ void showExerciseDetailSheet(
                 },
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.volt,
-                  foregroundColor: Colors.black,
+                  foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -395,6 +395,16 @@ void showExerciseDetailSheet(
                   'Antrenmana Ekle & Başla',
                   style: TextStyle(fontWeight: FontWeight.w800),
                 ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              ex.isCustom
+                  ? 'Medya / Kaynak: Kullanıcı tarafından oluşturuldu.'
+                  : 'Medya / Lisans: Açık Kaynak free-exercise-db (Public Domain / CC0) • Özel eğitmen çekimiyle değiştirilebilir.',
+              style: const TextStyle(
+                fontSize: 10.5,
+                color: AppColors.textMuted,
               ),
             ),
           ],

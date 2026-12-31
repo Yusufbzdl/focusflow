@@ -7,6 +7,50 @@ import '../models/fitness_models.dart';
 import '../services/calculations.dart';
 import '../services/external_db_service.dart';
 
+class DailyMealItem {
+  final String id;
+  final String name;
+  final String portion;
+  final int calories;
+  final int proteinG;
+  final int carbsG;
+  final int fatG;
+  bool eatenToday;
+
+  DailyMealItem({
+    required this.id,
+    required this.name,
+    required this.portion,
+    required this.calories,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+    this.eatenToday = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'portion': portion,
+    'calories': calories,
+    'proteinG': proteinG,
+    'carbsG': carbsG,
+    'fatG': fatG,
+    'eatenToday': eatenToday,
+  };
+
+  factory DailyMealItem.fromJson(Map<String, dynamic> j) => DailyMealItem(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    portion: j['portion'] as String? ?? '1 porsiyon',
+    calories: (j['calories'] as num).toInt(),
+    proteinG: (j['proteinG'] as num?)?.toInt() ?? 0,
+    carbsG: (j['carbsG'] as num?)?.toInt() ?? 0,
+    fatG: (j['fatG'] as num?)?.toInt() ?? 0,
+    eatenToday: j['eatenToday'] as bool? ?? false,
+  );
+}
+
 class ActiveWorkout {
   final String programName;
   final String dayName;
@@ -61,13 +105,111 @@ class AppState extends ChangeNotifier {
   static const _scheduleKey = 'ff_weekly_schedule_v1';
   static const _athletesKey = 'ff_coach_athletes_v1';
   static const _activeWorkoutKey = 'ff_active_workout_v1';
+  static const _mealsKey = 'ff_meals_v1';
+  static const _darkThemeKey = 'ff_dark_theme_v1';
+  static const _reduceMotionKey = 'ff_reduce_motion_v1';
+  static const _onboardedKey = 'ff_onboarded_v1';
 
   int currentTab = 0;
+  int progressSubTab = 0; // 0: Gelişimim, 1: Diyet & Beslenme
   bool isCoachMode = false;
+  bool isDarkTheme = true;
+  bool reduceMotion = false;
+  bool hasCompletedOnboarding = false;
   String dailyEnergy = 'İyi';
   int waterMlToday = 1750;
   String activePlanTier = 'pro_3d'; // free | pro_3d | elite | coaching
   MuscleRegionId selectedMuscle = MuscleRegionId.chest;
+
+  final List<DailyMealItem> dailyMeals = [
+    DailyMealItem(
+      id: 'meal-1',
+      name: 'Yulaf Ezmesi & Yumurta',
+      portion: '45g yulaf + 3 yumurta',
+      calories: 420,
+      proteinG: 28,
+      carbsG: 44,
+      fatG: 14,
+      eatenToday: true,
+    ),
+    DailyMealItem(
+      id: 'meal-2',
+      name: 'Tavuk Göğsü & Pirinç',
+      portion: '200g tavuk + 200g pilav',
+      calories: 560,
+      proteinG: 52,
+      carbsG: 64,
+      fatG: 8,
+      eatenToday: true,
+    ),
+    DailyMealItem(
+      id: 'meal-3',
+      name: 'Mevsim Salata & Zeytinyağı',
+      portion: '1 porsiyon',
+      calories: 180,
+      proteinG: 4,
+      carbsG: 12,
+      fatG: 13,
+    ),
+    DailyMealItem(
+      id: 'meal-4',
+      name: 'Somon / Kırmızı Et & Patates',
+      portion: '180g + 200g patates',
+      calories: 540,
+      proteinG: 42,
+      carbsG: 46,
+      fatG: 18,
+    ),
+  ];
+
+  int get consumedCalories =>
+      dailyMeals
+          .where((m) => m.eatenToday)
+          .fold(0, (s, m) => s + m.calories) +
+      (usesWhey ? 120 : 0);
+  int get consumedProtein =>
+      dailyMeals
+          .where((m) => m.eatenToday)
+          .fold(0, (s, m) => s + m.proteinG) +
+      (usesWhey ? 24 : 0);
+  int get consumedCarbs => dailyMeals
+      .where((m) => m.eatenToday)
+      .fold(0, (s, m) => s + m.carbsG);
+  int get consumedFat => dailyMeals
+      .where((m) => m.eatenToday)
+      .fold(0, (s, m) => s + m.fatG);
+
+  void toggleMealEaten(String id) {
+    for (final m in dailyMeals) {
+      if (m.id == id) m.eatenToday = !m.eatenToday;
+    }
+    _saveMeals();
+    notifyListeners();
+  }
+
+  void applyDietTemplate(List<DailyMealItem> templateMeals) {
+    dailyMeals
+      ..clear()
+      ..addAll(templateMeals);
+    _saveMeals();
+    notifyListeners();
+  }
+
+  void addCustomMeal(DailyMealItem item) {
+    dailyMeals.add(item);
+    _saveMeals();
+    notifyListeners();
+  }
+
+  Future<void> _saveMeals() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _mealsKey,
+        jsonEncode(dailyMeals.map((m) => m.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
 
   UserProfile userProfile = UserProfile();
 
@@ -140,8 +282,15 @@ class AppState extends ChangeNotifier {
       id: 'sup-creatine',
       name: 'Kreatin Monohidrat',
       dosage: '5 g',
-      timing: 'Antrenman sonrası / günün herhangi bir saati',
+      timing: 'Antrenman sonrası / günün herhangi bir saati (+500 ml su)',
       takenToday: true,
+    ),
+    SupplementReminder(
+      id: 'sup-whey',
+      name: 'Whey Protein Tozu',
+      dosage: '1 ölçek (24g P)',
+      timing: 'Antrenman sonrası veya eksik proteini tamamlamak için',
+      takenToday: false,
     ),
     SupplementReminder(
       id: 'sup-d3',
@@ -163,6 +312,16 @@ class AppState extends ChangeNotifier {
       timing: 'Uykudan 45 dk önce',
     ),
   ];
+
+  bool get usesCreatine =>
+      supplements.any((s) => s.id == 'sup-creatine' && s.takenToday);
+  bool get usesWhey =>
+      supplements.any((s) => s.id == 'sup-whey' && s.takenToday);
+  int get recommendedWaterMl =>
+      (latestScan.weightKg * 42).round() + (usesCreatine ? 500 : 0);
+  int get daysSinceLastScan =>
+      DateTime.now().difference(latestScan.date).inDays;
+  bool get needsMonthlyUpdate => daysSinceLastScan >= 30;
 
   BodyScanSnapshot get latestScan => bodyScans.last;
   BodyScanSnapshot? get previousScan =>
@@ -362,6 +521,9 @@ class AppState extends ChangeNotifier {
   Future<void> loadLocal() async {
     final prefs = await SharedPreferences.getInstance();
     dailyEnergy = prefs.getString(_energyKey) ?? 'İyi';
+    isDarkTheme = prefs.getBool(_darkThemeKey) ?? true;
+    reduceMotion = prefs.getBool(_reduceMotionKey) ?? false;
+    hasCompletedOnboarding = prefs.getBool(_onboardedKey) ?? false;
     waterMlToday = prefs.getInt(_waterKey) ?? 1750;
     activePlanTier = prefs.getString(_planTierKey) ?? 'pro_3d';
     final profileRaw = prefs.getString(_profileKey);
@@ -495,6 +657,21 @@ class AppState extends ChangeNotifier {
               );
             }),
           );
+      } catch (_) {}
+    }
+    final mealsRaw = prefs.getString(_mealsKey);
+    if (mealsRaw != null) {
+      try {
+        final decoded = jsonDecode(mealsRaw) as List<dynamic>;
+        if (decoded.isNotEmpty) {
+          dailyMeals
+            ..clear()
+            ..addAll(
+              decoded.map(
+                (e) => DailyMealItem.fromJson(e as Map<String, dynamic>),
+              ),
+            );
+        }
       } catch (_) {}
     }
     final videosRaw = prefs.getString(_videosKey);
@@ -692,7 +869,18 @@ class AppState extends ChangeNotifier {
 
   void setTab(int idx) {
     currentTab = idx;
-    if (idx == 7) markMessagesRead();
+    if (idx == 4 || idx == 7) markMessagesRead();
+    notifyListeners();
+  }
+
+  void setProgressSubTab(int sub) {
+    progressSubTab = sub;
+    notifyListeners();
+  }
+
+  void openDietTab() {
+    currentTab = 3;
+    progressSubTab = 1;
     notifyListeners();
   }
 
@@ -701,6 +889,68 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_energyKey, level);
+  }
+
+  Future<void> completeOnboarding(UserProfile profile) async {
+    // First-time user: start with a single initial scan so "Güncel İkiz"
+    // stays empty until their next monthly scan / progress update!
+    final hasOnlySeedScans = bodyScans.every(
+      (s) => s.id == 'scan-prev' || s.id == 'scan-curr' || s.id == 'scan-init',
+    );
+    if (hasOnlySeedScans) {
+      bodyScans
+        ..clear()
+        ..add(
+          BodyScanSnapshot(
+            id: 'scan-init',
+            date: DateTime.now(),
+            weightKg: profile.weightKg,
+            heightCm: profile.heightCm,
+            shoulderCm: profile.shoulderCm,
+            chestCm: profile.chestCm,
+            waistCm: profile.waistCm,
+            hipCm: profile.hipCm,
+            armCm: profile.armCm,
+            thighCm: profile.thighCm,
+            goal: profile.goal,
+          ),
+        );
+    }
+    await updateUserProfile(profile);
+    hasCompletedOnboarding = true;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_onboardedKey, true);
+    } catch (_) {}
+  }
+
+  Future<void> signOutToOnboarding() async {
+    hasCompletedOnboarding = false;
+    currentTab = 0;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_onboardedKey, false);
+    } catch (_) {}
+  }
+
+  Future<void> setDarkTheme(bool dark) async {
+    isDarkTheme = dark;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_darkThemeKey, dark);
+    } catch (_) {}
+  }
+
+  Future<void> setReduceMotion(bool reduce) async {
+    reduceMotion = reduce;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_reduceMotionKey, reduce);
+    } catch (_) {}
   }
 
   void toggleCoachMode(bool value) {
@@ -751,7 +1001,7 @@ class AppState extends ChangeNotifier {
 
   void startWorkout(ActiveWorkout workout) {
     activeWorkout = workout;
-    currentTab = 4; // Canlı seans sekmesi
+    currentTab = 2; // Antrenman sekmesi
     _saveActiveWorkout();
     notifyListeners();
   }
@@ -865,7 +1115,7 @@ class AppState extends ChangeNotifier {
     );
     activeWorkout = null;
     _saveActiveWorkout();
-    currentTab = 6; // Analitik
+    currentTab = 2; // Antrenman / Analitik
     _saveSessions();
     notifyListeners();
   }
@@ -1103,6 +1353,9 @@ class AppState extends ChangeNotifier {
     await prefs.clear();
     userProfile = UserProfile();
     waterMlToday = 0;
+    for (final m in dailyMeals) {
+      m.eatenToday = false;
+    }
     sessions.clear();
     checkIns.clear();
     customExercises.clear();

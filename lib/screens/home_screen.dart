@@ -4,6 +4,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ai_coach_sheet.dart';
 import '../widgets/athletic_widgets.dart';
+import 'digital_twin_screen.dart';
 
 /// Ekran 1 — Ana Sayfa (Merhaba Selamlaması, Bugünkü Antrenman Hero,
 /// Haftalık Hedef Halkası, 3 İstatistik Kutusu ve Kişisel Öneriler)
@@ -303,6 +304,86 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
+
+        // Günlük Diyet & Su Özeti (Tek tıkla Diyet & Beslenme)
+        BentoCard(
+          onTap: state.openDietTab,
+          borderColor: const Color(0x4438BDF8),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.cyanSoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.restaurant_rounded,
+                  color: AppColors.cyan,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Bugünkü Diyet & Su Takibi',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${state.consumedCalories} / ${state.calibratedMacros['calories']} kcal • '
+                      'Su ${(state.waterMlToday / 1000).toStringAsFixed(1)} / ${(state.recommendedWaterMl / 1000).toStringAsFixed(1)} L',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.cyan),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (state.needsMonthlyUpdate || state.bodyScans.length < 2) ...[
+          BentoCard(
+            onTap: () => showMonthlyCalibrationModal(context, state),
+            borderColor: const Color(0x55F59E0B),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.camera_alt_rounded,
+                  color: AppColors.orange,
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    state.bodyScans.length < 2
+                        ? 'İlk güncellemeni veya taramanı eklediğinde Güncel İkiz karşılaştırman açılır.'
+                        : 'Aylık güncelleme zamanı! Son taramadan ${state.daysSinceLastScan} gün geçti.',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.orange,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
 
         // Senin İçin Öneriler
         SectionLabel(

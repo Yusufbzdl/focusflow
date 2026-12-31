@@ -79,7 +79,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                   onPressed: () => _showCreateExerciseModal(context, state),
                   style: IconButton.styleFrom(
                     backgroundColor: AppColors.volt,
-                    foregroundColor: Colors.black,
+                    foregroundColor: Colors.white,
                   ),
                   icon: const Icon(Icons.add_rounded, size: 20),
                 ),
@@ -417,7 +417,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                   },
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.volt,
-                    foregroundColor: Colors.black,
+                    foregroundColor: Colors.white,
                   ),
                   child: const Text(
                     'Kaydet',

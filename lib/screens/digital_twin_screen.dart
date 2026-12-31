@@ -1,30 +1,37 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:muscle_mapper/muscle_mapper.dart' as mm;
 import '../models/fitness_models.dart';
 import '../services/calculations.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/athletic_widgets.dart';
+import '../widgets/character_3d_viewer.dart';
 
 /// Public helper so ProfileScreen & ProgressScreen can open the same
 /// Profile, Health Conditions & KVKK Privacy modal.
 void showProfileSettingsModal(BuildContext context, AppState state) =>
-    DigitalTwinScreen._modalHelper()._showProfileModal(context, state);
+    _DigitalTwinScreenState._showProfileModalStatic(context, state);
 
 void showMonthlyCalibrationModal(BuildContext context, AppState state) =>
-    DigitalTwinScreen._modalHelper()
-        ._showMonthlyCalibrationSheet(context, state);
+    _DigitalTwinScreenState._showMonthlyCalibrationSheetStatic(context, state);
 
-/// Ekran 5 — Gelişimim (İlk Gün vs Bugün 3D Karşılaştırma, Vücut Ölçüleri,
-/// Aylık 3D Tarama & Profil/Sağlık/Gizlilik Ayarları)
-class DigitalTwinScreen extends StatelessWidget {
+/// Ekran 5 — Gelişimim (Vücut / Güç / Ölçüler alt sekmeleri,
+/// İlk Gün vs Bugün 3D Karşılaştırma, 1RM Rekorları ve Ölçü Tablosu)
+class DigitalTwinScreen extends StatefulWidget {
   final AppState state;
   const DigitalTwinScreen({super.key, required this.state});
-  DigitalTwinScreen._modalHelper()
-    : state = AppState(); // internal helper only for modals
+
+  @override
+  State<DigitalTwinScreen> createState() => _DigitalTwinScreenState();
+}
+
+class _DigitalTwinScreenState extends State<DigitalTwinScreen> {
+  int _subTab = 0; // 0: Vücut, 1: Güç, 2: Ölçüler
 
   @override
   Widget build(BuildContext context) {
+    final state = widget.state;
     final profile = state.userProfile;
     final curr = state.latestScan;
     final prev = state.previousScan;
@@ -81,7 +88,7 @@ class DigitalTwinScreen extends StatelessWidget {
               children: [
                 IconButton.outlined(
                   tooltip: 'Profil & Sağlık Kısıtları',
-                  onPressed: () => _showProfileModal(context, state),
+                  onPressed: () => _showProfileModalStatic(context, state),
                   style: IconButton.styleFrom(
                     side: const BorderSide(color: AppColors.borderStrong),
                   ),
@@ -95,7 +102,7 @@ class DigitalTwinScreen extends StatelessWidget {
                   ),
                   child: FilledButton.icon(
                     onPressed: () =>
-                        _showMonthlyCalibrationSheet(context, state),
+                        _showMonthlyCalibrationSheetStatic(context, state),
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.transparent,
                       shadowColor: Colors.transparent,
@@ -115,29 +122,87 @@ class DigitalTwinScreen extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
-        // Avatar Style Switcher (Gerçekçi İnsan vs Anatomik Atlas)
-        SegmentedButton<String>(
+        // Görsel Ekran 5: Vücut | Güç | Ölçüler alt sekmeleri
+        SegmentedButton<int>(
           segments: const [
-            ButtonSegment(
-              value: 'atlas',
-              icon: Icon(Icons.accessibility_new_rounded, size: 16),
-              label: Text('Anatomik Atlas'),
-            ),
-            ButtonSegment(
-              value: 'realistic',
-              icon: Icon(Icons.person_rounded, size: 16),
-              label: Text('Gerçekçi Vücut'),
-            ),
+            ButtonSegment(value: 0, label: Text('Vücut')),
+            ButtonSegment(value: 1, label: Text('Güç (1RM)')),
+            ButtonSegment(value: 2, label: Text('Ölçüler')),
           ],
-          selected: {profile.avatarStyle},
-          onSelectionChanged: (s) {
-            profile.avatarStyle = s.first;
-            state.updateUserProfile(profile);
-          },
+          selected: {_subTab},
+          onSelectionChanged: (s) => setState(() => _subTab = s.first),
         ),
         const SizedBox(height: 14),
+
+        if (_subTab == 0) ...[
+          if (state.needsMonthlyUpdate) ...[
+            BentoCard(
+              borderColor: const Color(0x66F59E0B),
+              onTap: () => _showMonthlyCalibrationSheetStatic(context, state),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.event_repeat_rounded,
+                    color: AppColors.orange,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Aylık Güncelleme Zamanı! Son taramadan ${state.daysSinceLastScan} gün geçti. Güncel ölçülerini gir.',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.orange,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          // Avatar Style Switcher (Anatomik Atlas vs Gerçekçi Vücut vs Blender 3D GLB)
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(
+                value: 'atlas',
+                icon: Icon(Icons.accessibility_new_rounded, size: 15),
+                label: Text('Atlas'),
+              ),
+              ButtonSegment(
+                value: 'realistic',
+                icon: Icon(Icons.person_rounded, size: 15),
+                label: Text('Gerçekçi'),
+              ),
+              ButtonSegment(
+                value: '3d',
+                icon: Icon(Icons.view_in_ar_rounded, size: 15),
+                label: Text('3D GLB'),
+              ),
+            ],
+            selected: {profile.avatarStyle},
+            onSelectionChanged: (s) {
+              profile.avatarStyle = s.first;
+              state.updateUserProfile(profile);
+            },
+          ),
+          const SizedBox(height: 14),
+
+          if (profile.avatarStyle == '3d') ...[
+            const Character3DViewer(
+              glbSrc: 'assets/models/athlete_3d.glb',
+              title: 'Blender 3D Dijital İkiz',
+              subtitle: '360° döndür • Yakınlaştır • Gerçek WebGL .glb model',
+              height: 320,
+            ),
+            const SizedBox(height: 14),
+          ],
 
         // İlk Gün vs Bugün Karşılaştırma Kartı (Görsel Ekran 5)
         BentoCard(
@@ -189,7 +254,7 @@ class DigitalTwinScreen extends StatelessWidget {
                     child: Column(
                       children: [
                         const Text(
-                          'ÖNCEKİ AY',
+                          'İLK GÜN',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -203,15 +268,19 @@ class DigitalTwinScreen extends StatelessWidget {
                               ? RealisticBodyAvatar(
                                   bodyFatPct: prevFat > 0
                                       ? prevFat
-                                      : currFat + 2,
+                                      : currFat,
+                                  waistCm: (prev ?? curr).waistCm,
                                   isMale: profile.isMale,
                                   height: 240,
                                 )
                               : Opacity(
-                                  opacity: 0.8,
+                                  opacity: 0.85,
                                   child: InteractiveBodySilhouette(
                                     isFront: true,
                                     selected: MuscleRegionId.chest,
+                                    gender: profile.isMale
+                                        ? mm.AnatomyGender.male
+                                        : mm.AnatomyGender.female,
                                     fatigue: const {},
                                     heatmap: false,
                                     whiteStudio: true,
@@ -232,48 +301,98 @@ class DigitalTwinScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Column(
-                      children: [
-                        const Text(
-                          'GÜNCEL İKİZ',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.volt,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: isRealistic
-                              ? RealisticBodyAvatar(
-                                  bodyFatPct: currFat,
-                                  isMale: profile.isMale,
-                                  height: 240,
-                                )
-                              : InteractiveBodySilhouette(
-                                  isFront: true,
-                                  selected: state.selectedMuscle,
-                                  fatigue: const {},
-                                  heatmap: false,
-                                  whiteStudio: true,
-                                  onSelect: (m) {
-                                    state.selectMuscle(m);
-                                    state.setTab(1);
-                                  },
+                    child: prev == null
+                        ? InkWell(
+                            onTap: () =>
+                                _showMonthlyCalibrationSheetStatic(context, state),
+                            borderRadius: BorderRadius.circular(18),
+                            child: Container(
+                              height: 248,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: AppColors.bg,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: AppColors.borderStrong,
                                 ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${curr.weightKg} kg • Bel ${curr.waistCm} cm',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                              ),
+                              child: const Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.add_a_photo_rounded,
+                                    size: 34,
+                                    color: AppColors.volt,
+                                  ),
+                                  SizedBox(height: 10),
+                                  Text(
+                                    'GÜNCEL İKİZ BOŞ',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.volt,
+                                    ),
+                                  ),
+                                  SizedBox(height: 6),
+                                  Text(
+                                    'İlk aylık güncellemeni girdiğinde değişimin burada görünecek.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : Column(
+                            children: [
+                              const Text(
+                                'GÜNCEL İKİZ',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.volt,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: isRealistic
+                                    ? RealisticBodyAvatar(
+                                        bodyFatPct: currFat,
+                                        waistCm: curr.waistCm,
+                                        isMale: profile.isMale,
+                                        height: 240,
+                                      )
+                                    : InteractiveBodySilhouette(
+                                        isFront: true,
+                                        selected: state.selectedMuscle,
+                                        gender: profile.isMale
+                                            ? mm.AnatomyGender.male
+                                            : mm.AnatomyGender.female,
+                                        fatigue: const {},
+                                        heatmap: false,
+                                        whiteStudio: true,
+                                        onSelect: (m) {
+                                          state.selectMuscle(m);
+                                          state.setTab(1);
+                                        },
+                                      ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '${curr.weightKg} kg • Bel ${curr.waistCm} cm',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
                   ),
                 ],
               ),
@@ -293,8 +412,86 @@ class DigitalTwinScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        ],
 
+        if (_subTab == 1) ...[
+          const SectionLabel('Kayıtlı En İyi 1RM Rekorların'),
+          const SizedBox(height: 10),
+          Builder(
+            builder: (context) {
+              const keyLifts = [
+                ('barbell-bench-press', 'Halter Bench Press'),
+                ('barbell-back-squat', 'Halter Back Squat'),
+                ('romanian-deadlift', 'Romen Deadlift (RDL)'),
+                ('barbell-row', 'Halter Eğilerek Çekiş'),
+                ('overhead-press', 'Overhead Press (OHP)'),
+              ];
+              final cards = keyLifts
+                  .map((lift) {
+                    final pr = bestHistorical1RM(state.sessions, lift.$1);
+                    final last = lastBestSetForExercise(state.sessions, lift.$1);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: BentoCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: AppColors.voltSoft,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.emoji_events_rounded,
+                                color: AppColors.volt,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    lift.$2,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    last != null
+                                        ? 'Son en iyi: ${last.weightKg} kg × ${last.reps}'
+                                        : 'Henüz kayıtlı set yok',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              pr > 0 ? '${pr.toStringAsFixed(1)} kg' : '—',
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.volt,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  })
+                  .toList();
+              return Column(children: cards);
+            },
+          ),
+        ],
+
+        if (_subTab == 2) ...[
         // Vücut Ölçüleri Tablosu (Görsel Ekran 5 alt bölümü)
         const SectionLabel('Vücut Ölçüleri (Manuel / Tahmini)'),
         const SizedBox(height: 10),
@@ -338,7 +535,219 @@ class DigitalTwinScreen extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 18),
+
+        // Pratik Haftalık Ölçü Arşivi & Hızlı Kayıt
+        SectionLabel(
+          'Haftalık Ölçü Arşivi',
+          trailing: TextButton.icon(
+            onPressed: () => _showQuickWeeklyLogDialog(context, state),
+            icon: const Icon(Icons.add_rounded, size: 16, color: AppColors.volt),
+            label: const Text(
+              'Bu Haftayı Kaydet',
+              style: TextStyle(fontSize: 12, color: AppColors.volt),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (state.checkIns.isEmpty)
+          const BentoCard(
+            child: Text(
+              'Henüz haftalık ölçü kaydı yok. "Bu Haftayı Kaydet" ile hızlıca arşiv oluşturabilirsin.',
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+          )
+        else
+          ...state.checkIns.reversed.take(12).toList().asMap().entries.map((entry) {
+            final idx = entry.key;
+            final ci = entry.value;
+            final list = state.checkIns.reversed.toList();
+            final older = idx + 1 < list.length ? list[idx + 1] : null;
+            final wDelta = older != null ? ci.weightKg - older.weightKg : 0.0;
+            final waDelta = older != null ? ci.waistCm - older.waistCm : 0.0;
+            final dateStr =
+                '${ci.date.day.toString().padLeft(2, '0')}.${ci.date.month.toString().padLeft(2, '0')}.${ci.date.year}';
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: BentoCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                radius: 14,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.voltSoft,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        dateStr,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.volt,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${ci.weightKg} kg • Bel ${ci.waistCm} cm',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Uyku ${ci.sleepHours} sa • Enerji ${ci.energy}/10',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (older != null)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            _fmtDelta(wDelta, 'kg'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: wDelta <= 0
+                                  ? AppColors.emerald
+                                  : AppColors.cyan,
+                            ),
+                          ),
+                          Text(
+                            'Bel ${_fmtDelta(waDelta, 'cm')}',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: waDelta <= 0
+                                  ? AppColors.emerald
+                                  : AppColors.coral,
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
       ],
+    );
+  }
+
+  void _showQuickWeeklyLogDialog(BuildContext context, AppState state) {
+    final p = state.userProfile;
+    final wCtrl = TextEditingController(text: '${p.weightKg}');
+    final waCtrl = TextEditingController(text: '${p.waistCm}');
+    final slCtrl = TextEditingController(text: '7.5');
+    var energy = 8;
+
+    showDialog(
+      context: context,
+      builder: (dCtx) => StatefulBuilder(
+        builder: (dCtx, setDState) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: const Text('Haftalık Ölçü Kaydı'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _TwoFields('Kilo (kg)', wCtrl, 'Bel (cm)', waCtrl),
+              const SizedBox(height: 8),
+              TextField(
+                controller: slCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Ortalama Uyku (saat)'),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Enerji'),
+                  Text(
+                    '$energy / 10',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.volt,
+                    ),
+                  ),
+                ],
+              ),
+              Slider(
+                value: energy.toDouble(),
+                min: 1,
+                max: 10,
+                divisions: 9,
+                activeColor: AppColors.volt,
+                onChanged: (v) => setDState(() => energy = v.round()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dCtx),
+              child: const Text('İptal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.volt,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                double? pNum(String s) =>
+                    double.tryParse(s.trim().replaceAll(',', '.'));
+                final w = pNum(wCtrl.text) ?? p.weightKg;
+                final wa = pNum(waCtrl.text) ?? p.waistCm;
+                final sl = pNum(slCtrl.text) ?? 7.5;
+                state.addCheckIn(
+                  CheckInEntry(
+                    id: 'ci-${DateTime.now().millisecondsSinceEpoch}',
+                    date: DateTime.now(),
+                    weightKg: w,
+                    waistCm: wa,
+                    sleepHours: sl,
+                    energy: energy,
+                    stress: 3,
+                    notes: 'Haftalık Hızlı Ölçü',
+                  ),
+                );
+                p.weightKg = w;
+                p.waistCm = wa;
+                final estFat = calculateNavyBodyFat(
+                  isMale: p.isMale,
+                  heightCm: p.heightCm,
+                  neckCm: p.neckCm,
+                  waistCm: wa,
+                  hipCm: p.hipCm,
+                );
+                if (estFat > 0) p.bodyFatPct = estFat;
+                state.updateUserProfile(p);
+                Navigator.pop(dCtx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Haftalık ölçü arşive eklendi!'),
+                  ),
+                );
+              },
+              child: const Text('Arşive Ekle'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -349,7 +758,7 @@ class DigitalTwinScreen extends StatelessWidget {
     return '$sign$rounded $unit';
   }
 
-  void _showProfileModal(BuildContext context, AppState state) {
+  static void _showProfileModalStatic(BuildContext context, AppState state) {
     final p = state.userProfile;
     final nameCtrl = TextEditingController(text: p.fullName);
     final ageCtrl = TextEditingController(text: '${p.age}');
@@ -374,6 +783,7 @@ class DigitalTwinScreen extends StatelessWidget {
       context: context,
       backgroundColor: AppColors.surface,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -642,7 +1052,7 @@ class DigitalTwinScreen extends StatelessWidget {
                     },
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.volt,
-                      foregroundColor: Colors.black,
+                      foregroundColor: Colors.white,
                     ),
                     child: const Text(
                       'Kaydet',
@@ -706,7 +1116,10 @@ class DigitalTwinScreen extends StatelessWidget {
     );
   }
 
-  void _showMonthlyCalibrationSheet(BuildContext context, AppState state) {
+  static void _showMonthlyCalibrationSheetStatic(
+    BuildContext context,
+    AppState state,
+  ) {
     final c = state.latestScan;
     final wCtrl = TextEditingController(text: '${c.weightKg}');
     final hCtrl = TextEditingController(text: '${c.heightCm}');
@@ -725,6 +1138,7 @@ class DigitalTwinScreen extends StatelessWidget {
       context: context,
       backgroundColor: AppColors.surface,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -868,7 +1282,7 @@ class DigitalTwinScreen extends StatelessWidget {
                     },
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.volt,
-                      foregroundColor: Colors.black,
+                      foregroundColor: Colors.white,
                     ),
                     child: const Text(
                       'Kalibre Et & Kaydet',

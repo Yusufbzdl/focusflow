@@ -28,13 +28,18 @@ class BentoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final defaultBg = isLight ? Colors.white : AppColors.surface;
+    final defaultBorder =
+        isLight ? const Color(0x1F6D28D9) : AppColors.border;
+    final useGradient = gradient != null && !isLight;
     final container = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient == null ? (color ?? AppColors.surface) : null,
-        gradient: gradient,
+        color: useGradient ? null : (color ?? defaultBg),
+        gradient: useGradient ? gradient : null,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor ?? AppColors.border),
+        border: Border.all(color: borderColor ?? defaultBorder),
       ),
       child: child,
     );
@@ -140,13 +145,17 @@ class SectionLabel extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          text.toUpperCase(),
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.4,
-            color: AppColors.textSecondary,
+        Expanded(
+          child: Text(
+            text.toUpperCase(),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.4,
+              color: AppColors.textSecondary,
+            ),
           ),
         ),
         if (trailing != null) trailing!,
@@ -419,39 +428,74 @@ class InteractiveBodySilhouette extends StatelessWidget {
 }
 
 /// Studio-rendered 3D warm-cream porcelain human figure that dynamically adapts
-/// to the user's real body-fat % (<16% lean, 16-23% average, >=24% fuller belly).
+/// to the user's real body-fat % and waist ratio (sex-aware thresholds).
 class RealisticBodyAvatar extends StatelessWidget {
   final double bodyFatPct;
+  final double waistCm;
   final bool isMale;
   final double height;
 
   const RealisticBodyAvatar({
     super.key,
     required this.bodyFatPct,
+    this.waistCm = 82.0,
     this.isMale = true,
     this.height = 285,
   });
 
+  int get _tier {
+    final highThresh = isMale ? 22.0 : 29.0;
+    final midThresh = isMale ? 15.5 : 22.5;
+    if (bodyFatPct >= highThresh) return 2;
+    if (bodyFatPct >= midThresh) return 1;
+    return 0;
+  }
+
   String get _assetPath {
-    if (bodyFatPct >= 24) return 'assets/images/body_highfat.jpg';
-    if (bodyFatPct >= 16) return 'assets/images/body_average.jpg';
-    return 'assets/images/body_lean.jpg';
+    switch (_tier) {
+      case 2:
+        return 'assets/images/body_highfat.jpg';
+      case 1:
+        return 'assets/images/body_average.jpg';
+      default:
+        return 'assets/images/body_lean.jpg';
+    }
   }
 
   String get _tierLabel {
-    if (bodyFatPct >= 24) return 'Yüksek Yağ • Belirgin Göbek';
-    if (bodyFatPct >= 16) return 'Orta Yağ • Doğal Form';
-    return 'Fit • Düşük Yağ';
+    final pct = '%${bodyFatPct.toStringAsFixed(1)}';
+    switch (_tier) {
+      case 2:
+        return 'Yüksek Yağ • $pct';
+      case 1:
+        return 'Orta Form • $pct';
+      default:
+        return 'Fit Form • $pct';
+    }
+  }
+
+  Color get _tierColor {
+    switch (_tier) {
+      case 2:
+        return AppColors.orange;
+      case 1:
+        return AppColors.cyan;
+      default:
+        return AppColors.emerald;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final baseWaist = isMale ? 81.0 : 71.0;
+    final widthScale = (waistCm / baseWaist).clamp(0.88, 1.24);
     return Container(
       width: height * 0.62,
       height: height,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _tierColor.withValues(alpha: 0.45), width: 1.5),
         boxShadow: const [
           BoxShadow(
             color: Color(0x28000000),
@@ -466,15 +510,19 @@ class RealisticBodyAvatar extends StatelessWidget {
         children: [
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 350),
-            child: Image.asset(
-              _assetPath,
-              key: ValueKey(_assetPath),
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Center(
-                child: Icon(
-                  Icons.accessibility_new_rounded,
-                  size: 56,
-                  color: Color(0xFF9CA3AF),
+            child: Transform.scale(
+              key: ValueKey('$_assetPath-${widthScale.toStringAsFixed(2)}'),
+              scaleX: widthScale,
+              scaleY: 1.0,
+              child: Image.asset(
+                _assetPath,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Center(
+                  child: Icon(
+                    Icons.accessibility_new_rounded,
+                    size: 56,
+                    color: Color(0xFF9CA3AF),
+                  ),
                 ),
               ),
             ),
@@ -486,18 +534,19 @@ class RealisticBodyAvatar extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xCC090B0E),
+                color: const Color(0xDD090711),
                 borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: _tierColor.withValues(alpha: 0.6)),
               ),
               child: Text(
                 _tierLabel,
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  color: _tierColor,
                 ),
               ),
             ),

@@ -23,7 +23,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     final state = widget.state;
     final macros = state.calibratedMacros;
     final scan = state.latestScan;
-    final waterTargetMl = (scan.weightKg * 42).round();
+    final waterTargetMl = state.recommendedWaterMl;
     final waterRatio = (state.waterMlToday / waterTargetMl).clamp(0.0, 1.0);
     final epley = estimate1RMEpley(_oneRmWeight, _oneRmReps);
     final plates = calculatePlates(_plateTarget);
@@ -51,7 +51,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Son manuel/tahmini ölçülerin (${scan.weightKg} kg • Bel ${scan.waistCm} cm) üzerinden başlangıç tahmini olarak hesaplandı.',
+          'Son manuel/tahmini ölçülerin (${scan.weightKg} kg • Bel ${scan.waistCm} cm) üzerinden hesaplandı.'
+          '${state.usesCreatine ? ' Kreatin için +500 ml su eklendi.' : ''}'
+          '${state.usesWhey ? ' Whey (+24g protein / +120 kcal) eklendi.' : ''}',
           style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
         ),
         if (state.userProfile.restrictCalorieDeficit) ...[
@@ -89,59 +91,86 @@ class _NutritionScreenState extends State<NutritionScreen> {
         const SizedBox(height: 16),
 
         // Görsel Ekran 7: Büyük Dairesel Kalori Halkası + Sağda Makro Barları
-        BentoCard(
-          gradient: AppColors.heroCardGradient,
-          borderColor: AppColors.borderStrong,
-          child: Row(
-            children: [
-              SingleMetricRing(
-                progress: 0.72,
-                size: 112,
-                strokeWidth: 10,
-                color: AppColors.volt,
-                center: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${macros['calories']}',
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                      ),
+        Builder(
+          builder: (context) {
+            final calTarget = (macros['calories'] ?? 2400).clamp(1, 9999);
+            final pTarget = (macros['protein'] ?? 150).clamp(1, 999);
+            final cTarget = (macros['carbs'] ?? 250).clamp(1, 999);
+            final fTarget = (macros['fat'] ?? 70).clamp(1, 999);
+            final calConsumed = state.consumedCalories;
+            final pConsumed = state.consumedProtein;
+            final cConsumed = state.consumedCarbs;
+            final fConsumed = state.consumedFat;
+            return BentoCard(
+              gradient: AppColors.heroCardGradient,
+              borderColor: AppColors.borderStrong,
+              child: Row(
+                children: [
+                  SingleMetricRing(
+                    progress: (calConsumed / calTarget).clamp(0.0, 1.0),
+                    size: 112,
+                    strokeWidth: 10,
+                    color: AppColors.volt,
+                    center: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '$calConsumed',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '/ $calTarget kcal',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
-                    const Text(
-                      'kcal hedef',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: AppColors.textSecondary,
-                      ),
+                  ),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _MacroBarLine(
+                          'Protein',
+                          '$pConsumed / $pTarget g',
+                          (pConsumed / pTarget).clamp(0.0, 1.0),
+                          AppColors.cyan,
+                        ),
+                        const SizedBox(height: 10),
+                        _MacroBarLine(
+                          'Karbonhidrat',
+                          '$cConsumed / $cTarget g',
+                          (cConsumed / cTarget).clamp(0.0, 1.0),
+                          AppColors.volt,
+                        ),
+                        const SizedBox(height: 10),
+                        _MacroBarLine(
+                          'Yağ',
+                          '$fConsumed / $fTarget g',
+                          (fConsumed / fTarget).clamp(0.0, 1.0),
+                          AppColors.orange,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'BMR ${macros['bmr']} • TDEE ${macros['tdee']}',
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _MacroBarLine('Protein', '${macros['protein']} g', 0.78, AppColors.cyan),
-                    const SizedBox(height: 10),
-                    _MacroBarLine('Karbonhidrat', '${macros['carbs']} g', 0.62, AppColors.volt),
-                    const SizedBox(height: 10),
-                    _MacroBarLine('Yağ', '${macros['fat']} g', 0.54, AppColors.orange),
-                    const SizedBox(height: 8),
-                    Text(
-                      'BMR ${macros['bmr']} • TDEE ${macros['tdee']}',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
         const SizedBox(height: 16),
 
@@ -223,7 +252,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
                       dense: true,
                       value: sup.takenToday,
                       activeColor: AppColors.volt,
-                      checkColor: Colors.black,
+                      checkColor: Colors.white,
                       title: Text('${sup.name} (${sup.dosage})',
                           style: const TextStyle(
                               fontSize: 13.5, fontWeight: FontWeight.w700)),
@@ -237,24 +266,246 @@ class _NutritionScreenState extends State<NutritionScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Practical Meal Templates
-        const SectionLabel('Örnek Pratik Öğün Şablonu'),
+        // Hedefe Göre Hazır Diyet Planları
+        const SectionLabel('Hazır Diyet Planları (Tek Tıkla Uygula)'),
         const SizedBox(height: 8),
-        const BentoCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        SizedBox(
+          height: 112,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
             children: [
-              _MealRow('Kahvaltı', '3 yumurta + 80g yulaf + muz • ~40g P'),
-              Divider(height: 16),
-              _MealRow('Öğle (Antrenman Öncesi)',
-                  '180g tavuk göğsü + 250g pirinç + salata • ~52g P'),
-              Divider(height: 16),
-              _MealRow('Antrenman Sonrası',
-                  '1 ölçek whey veya 200g süzme yoğurt + meyve • ~28g P'),
-              Divider(height: 16),
-              _MealRow('Akşam',
-                  '180g somon/kırmızı et + patates + brokoli • ~45g P'),
+              _DietPlanCard(
+                title: 'Yağ Yakım Diyeti',
+                subtitle: '~1850 kcal • Yüksek Protein',
+                color: AppColors.coral,
+                locked: state.userProfile.restrictCalorieDeficit,
+                onTap: () {
+                  if (state.userProfile.restrictCalorieDeficit) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Güvenlik koruması nedeniyle kalori açığı diyeti kapalıdır.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  state.applyDietTemplate([
+                    DailyMealItem(
+                      id: 'd-fl-1',
+                      name: '3 Yumurta + Lor & Yeşillik',
+                      portion: 'Kahvaltı',
+                      calories: 380,
+                      proteinG: 32,
+                      carbsG: 12,
+                      fatG: 22,
+                    ),
+                    DailyMealItem(
+                      id: 'd-fl-2',
+                      name: '200g Izgara Tavuk + Bulgur + Salata',
+                      portion: 'Öğle',
+                      calories: 560,
+                      proteinG: 50,
+                      carbsG: 55,
+                      fatG: 12,
+                    ),
+                    DailyMealItem(
+                      id: 'd-fl-3',
+                      name: 'Süzme Yoğurt + Yaban Mersini',
+                      portion: 'Ara Öğün',
+                      calories: 210,
+                      proteinG: 20,
+                      carbsG: 22,
+                      fatG: 4,
+                    ),
+                    DailyMealItem(
+                      id: 'd-fl-4',
+                      name: '180g Balık / Hindi + Fırın Sebze',
+                      portion: 'Akşam',
+                      calories: 480,
+                      proteinG: 44,
+                      carbsG: 28,
+                      fatG: 18,
+                    ),
+                  ]);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Yağ Yakım Diyeti bugünkü öğünlere uygulandı!'),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 10),
+              _DietPlanCard(
+                title: 'Kas Kazanım Diyeti',
+                subtitle: '~2800 kcal • Temiz Hacim',
+                color: AppColors.volt,
+                onTap: () {
+                  state.applyDietTemplate([
+                    DailyMealItem(
+                      id: 'd-hyp-1',
+                      name: '80g Yulaf + 3 Yumurta + Muz',
+                      portion: 'Kahvaltı',
+                      calories: 640,
+                      proteinG: 36,
+                      carbsG: 84,
+                      fatG: 18,
+                    ),
+                    DailyMealItem(
+                      id: 'd-hyp-2',
+                      name: '220g Tavuk + 300g Pirinç Pilavı',
+                      portion: 'Öğle',
+                      calories: 820,
+                      proteinG: 58,
+                      carbsG: 112,
+                      fatG: 12,
+                    ),
+                    DailyMealItem(
+                      id: 'd-hyp-3',
+                      name: 'Whey + Pirinç Unu / Fıstık Ezmesi',
+                      portion: 'Antrenman Sonrası',
+                      calories: 460,
+                      proteinG: 34,
+                      carbsG: 54,
+                      fatG: 11,
+                    ),
+                    DailyMealItem(
+                      id: 'd-hyp-4',
+                      name: '200g Kırmızı Et + 300g Patates',
+                      portion: 'Akşam',
+                      calories: 760,
+                      proteinG: 48,
+                      carbsG: 66,
+                      fatG: 26,
+                    ),
+                  ]);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Kas Kazanım Diyeti bugünkü öğünlere uygulandı!'),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 10),
+              _DietPlanCard(
+                title: 'Dengeli Koruma',
+                subtitle: '~2300 kcal • Günlük Fit',
+                color: AppColors.cyan,
+                onTap: () {
+                  state.applyDietTemplate([
+                    DailyMealItem(
+                      id: 'd-bal-1',
+                      name: 'Omlet + Tam Buğday Ekmek',
+                      portion: 'Kahvaltı',
+                      calories: 480,
+                      proteinG: 28,
+                      carbsG: 42,
+                      fatG: 20,
+                    ),
+                    DailyMealItem(
+                      id: 'd-bal-2',
+                      name: '180g Tavuk + Makarna + Salata',
+                      portion: 'Öğle',
+                      calories: 680,
+                      proteinG: 48,
+                      carbsG: 78,
+                      fatG: 16,
+                    ),
+                    DailyMealItem(
+                      id: 'd-bal-3',
+                      name: 'Kefir + Çiğ Badem + Elma',
+                      portion: 'Ara Öğün',
+                      calories: 320,
+                      proteinG: 14,
+                      carbsG: 28,
+                      fatG: 16,
+                    ),
+                    DailyMealItem(
+                      id: 'd-bal-4',
+                      name: '180g Somon + Haşlanmış Patates',
+                      portion: 'Akşam',
+                      calories: 620,
+                      proteinG: 42,
+                      carbsG: 48,
+                      fatG: 24,
+                    ),
+                  ]);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Dengeli Koruma Diyeti uygulandı!'),
+                    ),
+                  );
+                },
+              ),
             ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Canlı Öğünlerim Listesi (Görsel Ekran 7)
+        SectionLabel(
+          'Öğünlerim',
+          trailing: TextButton.icon(
+            onPressed: () => _showAddMealDialog(context, state),
+            icon: const Icon(Icons.add_rounded, size: 16, color: AppColors.volt),
+            label: const Text(
+              'Öğün Ekle',
+              style: TextStyle(fontSize: 12, color: AppColors.volt),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        BentoCard(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+          child: Column(
+            children: state.dailyMeals.map((meal) {
+              return ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: meal.eatenToday
+                        ? const Color(0x2222C55E)
+                        : AppColors.surfaceElevated,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.restaurant_rounded,
+                    size: 18,
+                    color: meal.eatenToday
+                        ? AppColors.emerald
+                        : AppColors.textSecondary,
+                  ),
+                ),
+                title: Text(
+                  meal.name,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  '${meal.calories} kcal • ${meal.portion} • P:${meal.proteinG}g',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                trailing: IconButton(
+                  onPressed: () => state.toggleMealEaten(meal.id),
+                  icon: Icon(
+                    meal.eatenToday
+                        ? Icons.check_circle_rounded
+                        : Icons.add_circle_outline_rounded,
+                    color: meal.eatenToday
+                        ? AppColors.emerald
+                        : AppColors.textMuted,
+                  ),
+                ),
+              );
+            }).toList(),
           ),
         ),
         const SizedBox(height: 16),
@@ -343,6 +594,180 @@ class _NutritionScreenState extends State<NutritionScreen> {
       ],
     );
   }
+
+  void _showAddMealDialog(BuildContext context, AppState state) {
+    final nameCtrl = TextEditingController();
+    final portionCtrl = TextEditingController(text: '1 porsiyon');
+    final calCtrl = TextEditingController(text: '350');
+    final pCtrl = TextEditingController(text: '25');
+    final cCtrl = TextEditingController(text: '35');
+    final fCtrl = TextEditingController(text: '10');
+    showDialog(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('Yeni Öğün Ekle'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Öğün Adı'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: portionCtrl,
+                decoration: const InputDecoration(labelText: 'Porsiyon / Gramaj'),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: calCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Kalori'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: pCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Protein (g)'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: cCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Karb (g)'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: fCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Yağ (g)'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.volt,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              final name = nameCtrl.text.trim();
+              if (name.isEmpty) return;
+              state.addCustomMeal(
+                DailyMealItem(
+                  id: 'meal-${DateTime.now().millisecondsSinceEpoch}',
+                  name: name,
+                  portion: portionCtrl.text.trim().isEmpty
+                      ? '1 porsiyon'
+                      : portionCtrl.text.trim(),
+                  calories: int.tryParse(calCtrl.text) ?? 300,
+                  proteinG: int.tryParse(pCtrl.text) ?? 20,
+                  carbsG: int.tryParse(cCtrl.text) ?? 30,
+                  fatG: int.tryParse(fCtrl.text) ?? 10,
+                  eatenToday: true,
+                ),
+              );
+              Navigator.pop(dCtx);
+            },
+            child: const Text('Ekle'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DietPlanCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Color color;
+  final bool locked;
+  final VoidCallback onTap;
+
+  const _DietPlanCard({
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    this.locked = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 190,
+      child: BentoCard(
+        padding: const EdgeInsets.all(12),
+        borderColor: color.withValues(alpha: 0.45),
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  locked ? Icons.lock_rounded : Icons.restaurant_menu_rounded,
+                  size: 16,
+                  color: color,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              locked ? 'Güvenlik nedeniyle kapalı' : subtitle,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            Text(
+              locked ? 'Kısıtlı' : 'Uygula →',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _MacroBarLine extends StatelessWidget {
@@ -388,27 +813,6 @@ class _MacroBarLine extends StatelessWidget {
             color: color,
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _MealRow extends StatelessWidget {
-  final String title;
-  final String detail;
-  const _MealRow(this.title, this.detail);
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 2),
-        Text(detail,
-            style:
-                const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
       ],
     );
   }
